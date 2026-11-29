@@ -23,16 +23,17 @@
 #define BUTTON_Call 13
 #define BUTTON_Con 12
 #define POT 2
-#define FAN ??
+#define FAN 21
 
-#define SCL 33 // i2c communication MPE280
-#define SDA 32
+#define SCL 32 // i2c communication MPE280
+#define SDA 33
 
 #define MOSI 23    // shared spi pins  // mosi or/and D1
 #define MISO 19
 #define SCK 18  // D0
-#define RESET 22 // RST
 
+#define RESET_MFRC522 5 
+#define RESET_OLED 22 
 #define IRQ 0 // inturupt pin for MRC522
 
 #define CS_MFRC552 15 // device select
@@ -44,7 +45,7 @@
 #define SCREEN_HEIGHT 64
 
 // object creation
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, DC_OLED, RESET, CS_OLED); // lab 8
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, DC_OLED, RESET_OLED, CS_OLED); // lab 8
 
 WebServer server(80); // lab 7
 
