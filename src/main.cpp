@@ -40,18 +40,19 @@
 
 // object creation
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, DC_OLED, RESET_OLED, CS_OLED); // lab 8
+Adafruit_BMP280 BMP;
 
 WebServer server(80); // lab 7
 
 // Global variables
-
-const char* ssid = ""; // lab7
-const char* password = "password";
+const char* ssid = "PBL_WiFi"; // lab7
+const char* password = "password"; //lab7
 uint8_t recordbyte = 0; //byte recording states
 unsigned long currentTime = 0;
 unsigned long buzzerStartTime = 0; //buzzer start time
 const unsigned long buzzerDuration = 3000; //duration for buzzer
 bool buzzerOn = false; //buzzer on or off status, make an ISR
+int duty = 0;
 
 unsigned long lastChangeA = 0; //lab 10
 const unsigned long DEBOUNCE_TIME = 50; //lab10
@@ -60,13 +61,12 @@ volatile unsigned long lastInterruptB = 0; //lab10
 
 String authorizedUIDs[] = {"D0 14 AF 5F"}; //lab9
 int numAuthorized = 1; //lab9
-MFRC522 rfid(CS_MFRC552, RESET); //lab9
+MFRC522 rfid(CS_MFRC552, RESET_MFRC522); //lab9
 
 String lastUID = ""; //lab9
 unsigned long lastScanTime = 0; //lab9 for debouncing purposes
 const int NUM_SAMPLES = 10; //number of samples to save
-int samples[NUM_SAMPLES];
-time = millis() *1000;
+float samples[NUM_SAMPLES];
 
 // Functions 
 
@@ -226,32 +226,44 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
 	}
 
 	// oled display from lab 6
-	oledshow(){
-	float average = getAverage();
-	Display.clear();
-	display.setCursor(0,0);
-	Display.print("current temp : ");
-	Display.print(average);
-	if(byte &= ~(1 << 1)){ //checks if bit 1 is high
-	Display.print("room occupied");
-	}
-	else{
-	Display.print("room unoccupied");
-	}
-	Display.Display
+	void oledshow(){
+		float average = getAverage();
+		display.clearDisplay();
+		display.setCursor(0,0);
+		display.print("current temp : ");
+		display.println(average);
+		if(recordbyte & (1 << 0)){ //checks if bit 1 is high
+			display.print("room occupied");
+		}
+		else{
+			display.println("room unoccupied");
+		}
+		display.display();
 	}
 
 	//read pot (ADC) lab12
-	potfunction(){
-	 float average = getAverage();
-	 int POT_TEP_SET = map(POT, 0, 4096, 18, 28); //lab 11 dont know if its going to work
-	 ledcWrite(Fan, duty); 
-	 if(<= ){
-
-	 }
+	void potfunction(){
+		float average = getAverage();
+		int POT_TEP_SET = map(POT, 0, 4096, 18, 28); //lab 11 dont know if its going to work
+		ledcWrite(Fan, duty); 
+		if(<= ){
+			
+		}
 
 	}
 
+	void handleRoot() {
+
+		JsonDocument doc;
+		 doc["room_occupied"] = (recordbyte & (1 << 0));
+		doc["recordbyte"] = recordbyte;
+		doc["average_temperature"] = getAverage();
+		doc["fan_level"] = duty;
+
+		String json;
+		serializeJson(doc, json);
+		server.send(200, "application/json", json);
+	}
 
 
 void setup() {
@@ -263,14 +275,15 @@ void setup() {
 	Serial.print("IP Address = ");
 	Serial.println(WiFi.softAPIP());
 
+	server.on("/data", handleRoot);
     server.begin();
-	Serial.println("web server started");
 
 	//set pinmode outputs
 	pinMode(GREEN_LED, OUTPUT); 
 	pinMode(BUZZER, OUTPUT); 
 	pinMode(RED_LED, OUTPUT);
-	pinmode(BUTTON, INPUT_PULLDOWN);
+	pinmode(BUTTON_Call, INPUT_PULLDOWN);
+	pinmode(BUTTON_Con, INPUT_PULLDOWN);
 	pinMode(POT, INPUT);
 
 	//set spi device selection outputs & initialization
@@ -293,6 +306,14 @@ void setup() {
 		Serial.println("SD Card initialized");
 	}
 
+	//initialize bmp
+	if (!BMP.begin(0x76)) {
+		Serial.println("BMP280 initialization failed");
+	}
+	else {
+		Serial.println("BMP280 initialized");
+	}
+
 
 	rfid.PCD_Init(); //lab9
 	delay(10); //lab9
@@ -300,7 +321,7 @@ void setup() {
 }
 
 void loop() {
-	// Card detection LAB9
+	// Card detection lab9
 	if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) {//lab9
 		String uid = getUID(); //lab9
 		onCardScanned(uid); //lab9
@@ -314,8 +335,6 @@ void loop() {
 		digitalWrite(BUZZER, LOW);
 		buzzerOn = false;
 	}
+	server.handleClient();
 }
 
-=======
- Serial.println(byte)
-}
