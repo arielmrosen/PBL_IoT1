@@ -11,13 +11,6 @@
 
 
 // pins
-<<<<<<< HEAD
-#define GREEN_LED //??
-#define RED_LED //??
-#define BUZZER //??
-#define BUTTON //??
-#define POT //??
-=======
 #define GREEN_LED 25
 #define RED_LED 26
 #define BUZZER 27
@@ -25,7 +18,6 @@
 #define BUTTON_Con 12
 #define POT 2
 #define FAN 21
->>>>>>> 7ad02771508ce4b7f4fb84b5c4e154c851b0003e
 
 #define SCL 32 // i2c communication MPE280
 #define SDA 33
@@ -38,11 +30,7 @@
 #define RESET_OLED 22 
 #define IRQ 0 // inturupt pin for MRC522
 
-<<<<<<< HEAD
-#define CS_MFRC552 21 // device select
-=======
 #define CS_MFRC552 15 // device select
->>>>>>> 7ad02771508ce4b7f4fb84b5c4e154c851b0003e
 #define CS_OLED 16
 #define CS_SD_CARD 17
 
@@ -64,7 +52,6 @@ unsigned long currentTime = 0;
 unsigned long buzzerStartTime = 0; //buzzer start time
 const unsigned long buzzerDuration = 3000; //duration for buzzer
 bool buzzerOn = false; //buzzer on or off status, make an ISR
-<<<<<<< HEAD
 
 unsigned long lastChangeA = 0; //lab 10
 const unsigned long DEBOUNCE_TIME = 50; //lab10
@@ -77,11 +64,9 @@ MFRC522 rfid(CS_MFRC552, RESET); //lab9
 
 String lastUID = ""; //lab9
 unsigned long lastScanTime = 0; //lab9 for debouncing purposes
-=======
 const int NUM_SAMPLES = 10; //number of samples to save
 int samples[NUM_SAMPLES];
 time = millis() *1000;
->>>>>>> 7ad02771508ce4b7f4fb84b5c4e154c851b0003e
 
 // Functions 
 
@@ -111,7 +96,6 @@ void clearBit2(){
 	recordbyte &= ~(1 << 2); //clear bit 2
 }
 
-<<<<<<< HEAD
 // Room Occupation & Authorization
 
 void authorizedEntry(){ 
@@ -145,14 +129,9 @@ void unauthorizedEntry(){
 void emptyRoom(){ //used when authorizedEntry is not being used
 	digitalWrite (GREEN_LED, LOW);
 	digitalWrite (RED_LED, LOW);
-
 	clearBit0(); //clear bit 0
-=======
-	
-	
 
 	// Room Occupation & Authorization
->>>>>>> 7ad02771508ce4b7f4fb84b5c4e154c851b0003e
 	
 	File dataFile = SD.open("/report.txt", FILE_APPEND); //lab5
 
@@ -329,7 +308,7 @@ void loop() {
 		rfid.PCD_StopCrypto1(); //lab9
 	}
 
-<<<<<<< HEAD
+
 	//buzzer timer
 	if (buzzerOn == true && millis() - buzzerStartTime >= buzzerDuration) {
 		digitalWrite(BUZZER, LOW);
@@ -340,4 +319,3 @@ void loop() {
 =======
  Serial.println(byte)
 }
->>>>>>> 7ad02771508ce4b7f4fb84b5c4e154c851b0003e
