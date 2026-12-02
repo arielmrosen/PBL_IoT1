@@ -8,6 +8,7 @@
 #include <MFRC522.h>
 #include <SD.h>
 #include <Adafruit_BMP280.h>
+#include <Wire.h>
 
 // pins
 #define GREEN_LED 25
@@ -53,7 +54,7 @@ const unsigned long buzzerDuration = 3000; //duration for buzzer
 bool buzzerOn = false; //buzzer on or off status, make an ISR
 
 const int PWM_FREQ = 20000;     // PWM frequency (Hz)
-const int PWM_RES = 11;         // 8 bits: duty 0 – 255
+const int PWM_RES = 11;         // 8 bits: duty 0 – 2047
 
 const unsigned long DEBOUNCE_TIME = 50; //lab10
 volatile bool helpbuttonflag = false; //lab10
@@ -67,6 +68,9 @@ String lastUID = ""; //lab9
 unsigned long lastScanTime = 0; //lab9 for debouncing purposes
 const int NUM_SAMPLES = 10; //number of samples to save
 float samples[NUM_SAMPLES];
+
+unsigned long oledrefreshtime = 0;
+
 
 
 // Functions
@@ -118,7 +122,6 @@ void authorizedEntry(){
 }
 
 void unauthorizedEntry(){
-    digitalWrite (GREEN_LED, LOW);
     digitalWrite (RED_LED, HIGH);
     digitalWrite(BUZZER, HIGH);
 
@@ -242,20 +245,20 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
     int pot_temp_threshold(){
 
         float pot_value = analogRead(POT);
-        int POT_TEP_SET = map(pot_value, 0, 4096, 18, 28); //lab 11 dont know if its going to work
+        int POT_TEMP_SET = map(pot_value, 0, 4096, 18, 28); //lab 11 dont know if its going to work
         return POT_TEMP_SET;
     }
 
     float fanPWM(){
-        temp = pot_temp_threshold();
-        avg = getAverage();
-        int pwm = map(avg, temp, 28, 0, 2047);a
+        int temp = pot_temp_threshold();
+        float avg = getAverage();
+        int pwm = map(avg, temp, 28, 0, 2047);
         return pwm;
     }
 
     void IRAM_ATTR helpbutton_ISR(){
-    if (millis() - lastInterruptB > 200){
-        lastInterruptB = millis();
+    if (millis() - lastInterrupthelp > 200){
+        lastInterrupthelp = millis();
         helpbuttonflag = true;
     }
 }
@@ -264,10 +267,10 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
     void handleRoot() {
 
         JsonDocument doc;
-         doc["room_occupied"] = (recordbyte & (1 << 0));
+        doc["room_occupied"] = (recordbyte & (1 << 0));
         doc["recordbyte"] = recordbyte;
         doc["average_temperature"] = getAverage();
-        doc["fan_level"] = duty;
+        doc["fan_level"] = PWM_RES;
 
         String json;
         serializeJson(doc, json);
@@ -291,8 +294,8 @@ void setup() {
     pinMode(GREEN_LED, OUTPUT);
     pinMode(BUZZER, OUTPUT);
     pinMode(RED_LED, OUTPUT);
-    pinmode(BUTTON_Call, INPUT_PULLDOWN);
-    pinmode(BUTTON_Con, INPUT_PULLDOWN);
+    pinMode(BUTTON_Call, INPUT_PULLDOWN);
+    pinMode(BUTTON_Con, INPUT_PULLDOWN);
     pinMode(POT, INPUT);
 
     //set spi device selection outputs & initialization
@@ -304,10 +307,13 @@ void setup() {
     digitalWrite(CS_OLED, HIGH);
     digitalWrite(CS_SD_CARD, HIGH);
 
+    //spi initialization
     SPI.begin(SCK, MISO, MOSI); //lab9
 
-    //initialize SD reader
+    //oled initialization
+    display.begin(SSD1306_SWITCHCAPVCC);
 
+    //initialize SD reader
     if (!SD.begin(CS_SD_CARD)) { //lab5 check if sd initialization worked
         Serial.println("SD Card initialization failed");
     }
@@ -315,6 +321,8 @@ void setup() {
         Serial.println("SD Card initialized");
     }
 
+    //wire initialization
+    Wire.begin(SDA, SCL);
     //initialize bmp
     if (!BMP.begin(0x76)) {
         Serial.println("BMP280 initialization failed");
@@ -322,7 +330,7 @@ void setup() {
     else {
         Serial.println("BMP280 initialized");
     }
-
+    takeSamples();
 
     rfid.PCD_Init(); //lab9
     delay(10); //lab9
@@ -330,7 +338,7 @@ void setup() {
 
     ledcAttach(FAN, PWM_FREQ, PWM_RES);   // pin, frequency, resolution lab12
 
-    attachInterrupt(digitalPinToInterrupt(BUTTON_Call), buttonB_ISR, FALLING);
+    attachInterrupt(digitalPinToInterrupt(BUTTON_Call), helpbutton_ISR, FALLING);
 }
 
 void loop() {
@@ -346,11 +354,13 @@ void loop() {
     //buzzer timer
     if (buzzerOn == true && millis() - buzzerStartTime >= buzzerDuration) {
         digitalWrite(BUZZER, LOW);
+        digitalWrite(RED_LED, LOW);
         buzzerOn = false;
     }
+
     server.handleClient();
 
-    if(getAverage() >= pot_temp_threshold() && ROOM_OCCUPIED_or_not){ // missing variable
+    if(getAverage() >= pot_temp_threshold()){ // missing variable
         ledcWrite(FAN, fanPWM());
         setBit1();
     }
@@ -360,8 +370,13 @@ void loop() {
 
   if (helpbuttonflag == true){
     helpbuttonflag = false;
-    setbit2();
-    digitalWrite(BUZZER, HIGH);
+    setBit2();
   }
+
+if (millis() - oledrefreshtime >= 500){
+    oledrefreshtime = millis();
+    oledshow();
+
+}
 
 }
