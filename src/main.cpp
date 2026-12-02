@@ -6,9 +6,8 @@
 #include <WebServer.h>
 #include <Adafruit_SSD1306.h>
 #include <MFRC522.h>
-#include <SD.h> 
+#include <SD.h>
 #include <Adafruit_BMP280.h>
-
 
 // pins
 #define GREEN_LED 25
@@ -16,7 +15,7 @@
 #define BUZZER 27
 #define BUTTON_Call 13
 #define BUTTON_Con 12
-#define POT 2
+#define POT 35
 #define FAN 21
 
 #define SCL 32 // i2c communication MPE280
@@ -26,8 +25,8 @@
 #define MISO 19
 #define SCK 18  // D0
 
-#define RESET_MFRC522 5 
-#define RESET_OLED 22 
+#define RESET_MFRC522 5
+#define RESET_OLED 22
 #define IRQ 0 // inturupt pin for MRC522
 
 #define CS_MFRC552 15 // device select
@@ -52,12 +51,13 @@ unsigned long currentTime = 0;
 unsigned long buzzerStartTime = 0; //buzzer start time
 const unsigned long buzzerDuration = 3000; //duration for buzzer
 bool buzzerOn = false; //buzzer on or off status, make an ISR
-int duty = 0;
 
-unsigned long lastChangeA = 0; //lab 10
+const int PWM_FREQ = 20000;     // PWM frequency (Hz)
+const int PWM_RES = 11;         // 8 bits: duty 0 – 255
+
 const unsigned long DEBOUNCE_TIME = 50; //lab10
-volatile bool buttonBFlag = false; //lab10
-volatile unsigned long lastInterruptB = 0; //lab10
+volatile bool helpbuttonflag = false; //lab10
+volatile unsigned long lastInterrupthelp = 0; //lab10
 
 String authorizedUIDs[] = {"D0 14 AF 5F"}; //lab9
 int numAuthorized = 1; //lab9
@@ -68,72 +68,73 @@ unsigned long lastScanTime = 0; //lab9 for debouncing purposes
 const int NUM_SAMPLES = 10; //number of samples to save
 float samples[NUM_SAMPLES];
 
-// Functions 
 
-	//Bitwise Manipulation
+// Functions
+
+    //Bitwise Manipulation
 
 void setBit0(){ //set bit 0 to 1
-	recordbyte |= 0b00000001;
+    recordbyte |= 0b00000001;
 }
 
 void setBit1(){ //set bit 1 to 1
-	recordbyte |= 0b00000010;
+    recordbyte |= 0b00000010;
 }
 
 void setBit2(){ //set bit 2 to 1
-	recordbyte|= 0b00000100;
+    recordbyte|= 0b00000100;
 }
 
 void clearBit0(){ //clear bit 0
-	recordbyte &= ~(1 << 0);
+    recordbyte &= ~(1 << 0);
 }
 
 void clearBit1(){
-	recordbyte &= ~(1 << 1); //clear bit 1
+    recordbyte &= ~(1 << 1); //clear bit 1
 }
 
 void clearBit2(){
-	recordbyte &= ~(1 << 2); //clear bit 2
+    recordbyte &= ~(1 << 2); //clear bit 2
 }
 
 // Room Occupation & Authorization
 
-void authorizedEntry(){ 
-	digitalWrite(GREEN_LED, HIGH);
-	digitalWrite(RED_LED, LOW);
-	digitalWrite (BUZZER, LOW);
-	buzzerOn = false;
-	setBit0();
+void authorizedEntry(){
+    digitalWrite(GREEN_LED, HIGH);
+    digitalWrite(RED_LED, LOW);
+    digitalWrite (BUZZER, LOW);
+    buzzerOn = false;
+    setBit0();
 
-	currentTime = millis();//track time somehow
+    currentTime = millis();//track time somehow
 
-	File dataFile = SD.open("/report.txt", FILE_APPEND);
+    File dataFile = SD.open("/report.txt", FILE_APPEND);
 
-	if (dataFile){
-		dataFile.print("Check-in: "); //lab5
-		dataFile.println(millis()); //lab5
-		dataFile.close(); //lab5
-	}
+    if (dataFile){
+        dataFile.print("Check-in: "); //lab5
+        dataFile.println(millis()); //lab5
+        dataFile.close(); //lab5
+    }
 }
 
 void unauthorizedEntry(){
-	digitalWrite (GREEN_LED, LOW);
-	digitalWrite (RED_LED, HIGH);
-	digitalWrite(BUZZER, HIGH);
+    digitalWrite (GREEN_LED, LOW);
+    digitalWrite (RED_LED, HIGH);
+    digitalWrite(BUZZER, HIGH);
 
-	buzzerStartTime = millis(); //lab10 (to be used in loop)
-	buzzerOn = true; //lab10 (to be used in loop)
+    buzzerStartTime = millis(); //lab10 (to be used in loop)
+    buzzerOn = true; //lab10 (to be used in loop)
 
 }
 
 void emptyRoom(){ //used when authorizedEntry is not being used
-	digitalWrite (GREEN_LED, LOW);
-	digitalWrite (RED_LED, LOW);
-	clearBit0(); //clear bit 0
+    digitalWrite (GREEN_LED, LOW);
+    digitalWrite (RED_LED, LOW);
+    clearBit0(); //clear bit 0
 
-	// Room Occupation & Authorization
-	
-	File dataFile = SD.open("/report.txt", FILE_APPEND); //lab5
+    // Room Occupation & Authorization
+
+    File dataFile = SD.open("/report.txt", FILE_APPEND); //lab5
 
     if (dataFile)
     {
@@ -205,136 +206,162 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
 }
 
 
-
-
-
-
-	//bmp280 readings
-	void takeSamples(){ //function from lab 11 
+    //bmp280 readings
+    void takeSamples(){ //function from lab 11
   for (int i = 0; i < NUM_SAMPLES; i++){
     samples[i] = BMP.readTemperature();
     delay(2000);
   }
-	}
+    }
 
-	float getAverage(){ //function from lab 11
+    float getAverage(){ //function from lab 11
   long sum = 0;                        // the total starts at 0
   for (int i = 0; i < NUM_SAMPLES; i++){
     sum = sum + samples[i];          // add element i to the total
   }
   return (float)sum / NUM_SAMPLES;    // (float) keeps the decimals
-	}
+    }
 
-	// oled display from lab 6
-	void oledshow(){
-		float average = getAverage();
-		display.clearDisplay();
-		display.setCursor(0,0);
-		display.print("current temp : ");
-		display.println(average);
-		if(recordbyte & (1 << 0)){ //checks if bit 1 is high
-			display.print("room occupied");
-		}
-		else{
-			display.println("room unoccupied");
-		}
-		display.display();
-	}
+    // oled display from lab 6
+    void oledshow(){
+        float average = getAverage();
+        display.clearDisplay();
+        display.setCursor(0,0);
+        display.print("current temp : ");
+        display.println(average);
+        if(recordbyte & (1 << 0)){ //checks if bit 1 is high
+            display.print("room occupied");
+        }
+        else{
+            display.println("room unoccupied");
+        }
+        display.display();
+    }
 
-	//read pot (ADC) lab12
-	void potfunction(){
-		float average = getAverage();
-		int POT_TEP_SET = map(POT, 0, 4096, 18, 28); //lab 11 dont know if its going to work
-		ledcWrite(Fan, duty); 
-		if(<= ){
-			
-		}
+    //read pot (ADC) lab12
+    int pot_temp_threshold(){
 
-	}
+        float pot_value = analogRead(POT);
+        int POT_TEP_SET = map(pot_value, 0, 4096, 18, 28); //lab 11 dont know if its going to work
+        return POT_TEMP_SET;
+    }
 
-	void handleRoot() {
+    float fanPWM(){
+        temp = pot_temp_threshold();
+        avg = getAverage();
+        int pwm = map(avg, temp, 28, 0, 2047);a
+        return pwm;
+    }
 
-		JsonDocument doc;
-		 doc["room_occupied"] = (recordbyte & (1 << 0));
-		doc["recordbyte"] = recordbyte;
-		doc["average_temperature"] = getAverage();
-		doc["fan_level"] = duty;
+    void IRAM_ATTR helpbutton_ISR(){
+    if (millis() - lastInterruptB > 200){
+        lastInterruptB = millis();
+        helpbuttonflag = true;
+    }
+}
 
-		String json;
-		serializeJson(doc, json);
-		server.send(200, "application/json", json);
-	}
+
+    void handleRoot() {
+
+        JsonDocument doc;
+         doc["room_occupied"] = (recordbyte & (1 << 0));
+        doc["recordbyte"] = recordbyte;
+        doc["average_temperature"] = getAverage();
+        doc["fan_level"] = duty;
+
+        String json;
+        serializeJson(doc, json);
+        server.send(200, "application/json", json);
+    }
 
 
 void setup() {
-	//initialize serial monitor for testing
-	Serial.begin(115200);
+    //initialize serial monitor for testing
+    Serial.begin(115200);
 
-	//initialize WiFi functionality
-	WiFi.softAP(ssid,password);
-	Serial.print("IP Address = ");
-	Serial.println(WiFi.softAPIP());
+    //initialize WiFi functionality
+    WiFi.softAP(ssid,password);
+    Serial.print("IP Address = ");
+    Serial.println(WiFi.softAPIP());
 
-	server.on("/data", handleRoot);
+    server.on("/data", handleRoot);
     server.begin();
 
-	//set pinmode outputs
-	pinMode(GREEN_LED, OUTPUT); 
-	pinMode(BUZZER, OUTPUT); 
-	pinMode(RED_LED, OUTPUT);
-	pinmode(BUTTON_Call, INPUT_PULLDOWN);
-	pinmode(BUTTON_Con, INPUT_PULLDOWN);
-	pinMode(POT, INPUT);
+    //set pinmode outputs
+    pinMode(GREEN_LED, OUTPUT);
+    pinMode(BUZZER, OUTPUT);
+    pinMode(RED_LED, OUTPUT);
+    pinmode(BUTTON_Call, INPUT_PULLDOWN);
+    pinmode(BUTTON_Con, INPUT_PULLDOWN);
+    pinMode(POT, INPUT);
 
-	//set spi device selection outputs & initialization
-	pinMode(CS_MFRC552, OUTPUT);
-	pinMode(CS_OLED, OUTPUT);
-	pinMode(CS_SD_CARD, OUTPUT);
+    //set spi device selection outputs & initialization
+    pinMode(CS_MFRC552, OUTPUT);
+    pinMode(CS_OLED, OUTPUT);
+    pinMode(CS_SD_CARD, OUTPUT);
 
-	digitalWrite(CS_MFRC552, HIGH);
-	digitalWrite(CS_OLED, HIGH);
-	digitalWrite(CS_SD_CARD, HIGH);
+    digitalWrite(CS_MFRC552, HIGH);
+    digitalWrite(CS_OLED, HIGH);
+    digitalWrite(CS_SD_CARD, HIGH);
 
-	SPI.begin(SCK, MISO, MOSI); //lab9
+    SPI.begin(SCK, MISO, MOSI); //lab9
 
-	//initialize SD reader	
+    //initialize SD reader
 
-	if (!SD.begin(CS_SD_CARD)) { //lab5 check if sd initialization worked
-    	Serial.println("SD Card initialization failed");
-	}
-	else { //otherwise (if the sd initialized)
-		Serial.println("SD Card initialized");
-	}
+    if (!SD.begin(CS_SD_CARD)) { //lab5 check if sd initialization worked
+        Serial.println("SD Card initialization failed");
+    }
+    else { //otherwise (if the sd initialized)
+        Serial.println("SD Card initialized");
+    }
 
-	//initialize bmp
-	if (!BMP.begin(0x76)) {
-		Serial.println("BMP280 initialization failed");
-	}
-	else {
-		Serial.println("BMP280 initialized");
-	}
+    //initialize bmp
+    if (!BMP.begin(0x76)) {
+        Serial.println("BMP280 initialization failed");
+    }
+    else {
+        Serial.println("BMP280 initialized");
+    }
 
 
-	rfid.PCD_Init(); //lab9
-	delay(10); //lab9
-	rfid.PCD_DumpVersionToSerial(); //lab9
+    rfid.PCD_Init(); //lab9
+    delay(10); //lab9
+    rfid.PCD_DumpVersionToSerial(); //lab9
+
+    ledcAttach(FAN, PWM_FREQ, PWM_RES);   // pin, frequency, resolution lab12
+
+    attachInterrupt(digitalPinToInterrupt(BUTTON_Call), buttonB_ISR, FALLING);
 }
 
 void loop() {
-	// Card detection lab9
-	if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) {//lab9
-		String uid = getUID(); //lab9
-		onCardScanned(uid); //lab9
-		rfid.PICC_HaltA(); //lab9
-		rfid.PCD_StopCrypto1(); //lab9
-	}
+    // Card detection lab9
+    if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) {//lab9
+        String uid = getUID(); //lab9
+        onCardScanned(uid); //lab9
+        rfid.PICC_HaltA(); //lab9
+        rfid.PCD_StopCrypto1(); //lab9
+    }
 
 
-	//buzzer timer
-	if (buzzerOn == true && millis() - buzzerStartTime >= buzzerDuration) {
-		digitalWrite(BUZZER, LOW);
-		buzzerOn = false;
-	}
-	server.handleClient();
+    //buzzer timer
+    if (buzzerOn == true && millis() - buzzerStartTime >= buzzerDuration) {
+        digitalWrite(BUZZER, LOW);
+        buzzerOn = false;
+    }
+    server.handleClient();
+
+    if(getAverage() >= pot_temp_threshold() && ROOM_OCCUPIED_or_not){ // missing variable
+        ledcWrite(FAN, fanPWM());
+        setBit1();
+    }
+    else{
+        clearBit1();
+    }
+
+  if (helpbuttonflag == true){
+    helpbuttonflag = false;
+    setbit2();
+    digitalWrite(BUZZER, HIGH);
+  }
+
 }
-
