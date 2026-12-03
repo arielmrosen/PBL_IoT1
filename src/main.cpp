@@ -66,8 +66,13 @@ MFRC522 rfid(CS_MFRC552, RESET_MFRC522); //lab9
 
 String lastUID = ""; //lab9
 unsigned long lastScanTime = 0; //lab9 for debouncing purposes
-const int NUM_SAMPLES = 10; //number of samples to save
-float samples[NUM_SAMPLES];
+
+const unsigned int SAMPLE_PERIOD = 2000; // length between samples lab 11-12
+const int NUM_SAMPLES = 10;
+float samples[NUM_SAMPLES]; 
+int sampleIndex = 0;
+int sampleCount = 0;
+unsigned long lastSampleTime = 0;
 
 unsigned long oledrefreshtime = 0;
 
@@ -202,7 +207,7 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
     {
         if(recordbyte & 0b000001)
         {
-            emptyroom();
+            emptyRoom();
         }
         else{
             authorizedEntry();
@@ -215,19 +220,21 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
 
 
     //bmp280 readings
-    void takeSamples(){ //function from lab 11
-  for (int i = 0; i < NUM_SAMPLES; i++){
-    samples[i] = BMP.readTemperature();
-    delay(2000);
-  }
+    void takeSamples() {
+    if (millis() - lastSampleTime >= SAMPLE_PERIOD) {
+        lastSampleTime = millis();
+        samples[sampleIndex] = BMP.readTemperature();          // store the reading
+        sampleIndex = (sampleIndex + 1) % NUM_SAMPLES;         // wrap around after 10
+        if (sampleCount < NUM_SAMPLES) sampleCount++;          // count up to 10
     }
+}
 
     float getAverage(){ //function from lab 11
-  long sum = 0;                        // the total starts at 0
-  for (int i = 0; i < NUM_SAMPLES; i++){
-    sum = sum + samples[i];          // add element i to the total
-  }
-  return (float)sum / NUM_SAMPLES;    // (float) keeps the decimals
+        float sum = 0;                        // the total starts at 0
+        for (int i = 0; i < sampleCount; i++){
+            sum += samples[i];          // add element i to the total
+        }
+        return sum / sampleCount;
     }
 
     // oled display from lab 6
@@ -257,8 +264,8 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
     float fanPWM(){
         int temp = pot_temp_threshold();
         float avg = getAverage();
-        int pwm = map(avg, temp, 28, 0, 2047);
-        return pwm;
+        int duty = ((avg - temp)/ 5 * 2047);
+        return duty;
     }
 
     void IRAM_ATTR helpbutton_ISR(){
@@ -317,6 +324,8 @@ void setup() {
 
     //oled initialization
     display.begin(SSD1306_SWITCHCAPVCC);
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
 
     //initialize SD reader
     if (!SD.begin(CS_SD_CARD)) { //lab5 check if sd initialization worked
@@ -329,13 +338,12 @@ void setup() {
     //wire initialization
     Wire.begin(SDA, SCL);
     //initialize bmp
-    if (!BMP.begin(0x76)) {
+    if (!BMP.begin(0x76)){
         Serial.println("BMP280 initialization failed");
     }
     else {
         Serial.println("BMP280 initialized");
     }
-    takeSamples();
 
     rfid.PCD_Init(); //lab9
     delay(10); //lab9
@@ -376,6 +384,12 @@ void loop() {
   if (helpbuttonflag == true){
     helpbuttonflag = false;
     setBit2();
+    digitalWrite(BUZZER,HIGH);
+    helptime = millis();
+  }
+  if (digitalRead(BUTTON_Con) == HIGH){
+    clearBit2();
+    DigitalWrite(BUZZER, LOW);
   }
 
 if (millis() - oledrefreshtime >= 500){
@@ -383,5 +397,7 @@ if (millis() - oledrefreshtime >= 500){
     oledshow();
 
 }
+
+ takeSamples();
 
 }
