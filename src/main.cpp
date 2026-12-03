@@ -15,7 +15,7 @@
 #define RED_LED 26
 #define BUZZER 27
 #define BUTTON_Call 13
-#define BUTTON_Con 12
+#define BUTTON_Con 14
 #define POT 35
 #define FAN 21
 
@@ -50,7 +50,7 @@ const char* password = "password"; //lab7
 uint8_t recordbyte = 0; //byte recording states
 unsigned long currentTime = 0;
 unsigned long buzzerStartTime = 0; //buzzer start time
-const unsigned long buzzerDuration = 3000; //duration for buzzer
+const unsigned long buzzerDuration = 500; //duration for buzzer
 bool buzzerOn = false; //buzzer on or off status, make an ISR
 
 const int PWM_FREQ = 20000;     // PWM frequency (Hz)
@@ -112,7 +112,7 @@ void authorizedEntry(){
 
     currentTime = millis();//track time somehow
 
-    File dataFile = SD.open("/report.txt", FILE_APPEND);
+    File dataFile = SD.open("/report.csv", FILE_APPEND);
 
     if (dataFile){
         dataFile.print("Check-in: "); //lab5
@@ -137,7 +137,7 @@ void emptyRoom(){ //used when authorizedEntry is not being used
 
     // Room Occupation & Authorization
 
-    File dataFile = SD.open("/report.txt", FILE_APPEND); //lab5
+    File dataFile = SD.open("/report.csv", FILE_APPEND); //lab5
 
     if (dataFile)
     {
@@ -200,11 +200,16 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
 
     if (isAuthorized(uid) == true)
     {
-        authorizedEntry(); //function from earlier
+        if(recordbyte & 0b000001)
+        {
+            emptyroom();
+        }
+        else{
+            authorizedEntry();
+        }
     }
-    else
-    {
-        unauthorizedEntry(); //function from earlier
+    else {
+        unauthorizedEntry();
     }
 }
 
