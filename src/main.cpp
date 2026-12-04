@@ -73,6 +73,7 @@ float samples[NUM_SAMPLES];
 int sampleIndex = 0;
 int sampleCount = 0;
 unsigned long lastSampleTime = 0;
+int POT_TEMP_SET =0;
 
 unsigned long oledrefreshtime = 0;
 
@@ -244,6 +245,10 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
         display.setCursor(0,0);
         display.print("current temp : ");
         display.println(average);
+        display.print("set temp : ");
+        display.println(POT_TEMP_SET);
+        display.print("status bit : ");
+        display.println(recordbyte);
         if(recordbyte & (1 << 0)){ //checks if bit 1 is high
             display.print("room occupied");
         }
@@ -257,7 +262,7 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
     int pot_temp_threshold(){
 
         float pot_value = analogRead(POT);
-        int POT_TEMP_SET = map(pot_value, 0, 4096, 18, 28); //lab 11 dont know if its going to work
+        POT_TEMP_SET = map(pot_value, 0, 4096, 18, 28); //lab 11 dont know if its going to work
         return POT_TEMP_SET;
     }
 
@@ -397,7 +402,6 @@ if (millis() - oledrefreshtime >= 500){
     oledshow();
 
 }
- Serial.println(recordbyte);
  takeSamples();
-
+ 
 }
