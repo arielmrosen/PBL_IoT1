@@ -385,11 +385,11 @@ void loop() {
     helpbuttonflag = false;
     setBit2();
     digitalWrite(BUZZER,HIGH);
-    helptime = millis();
+
   }
   if (digitalRead(BUTTON_Con) == HIGH){
     clearBit2();
-    DigitalWrite(BUZZER, LOW);
+    digitalWrite(BUZZER, LOW);
   }
 
 if (millis() - oledrefreshtime >= 500){
@@ -397,7 +397,7 @@ if (millis() - oledrefreshtime >= 500){
     oledshow();
 
 }
-
+ Serial.println(recordbyte);
  takeSamples();
 
 }
