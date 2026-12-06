@@ -281,7 +281,7 @@ void onCardScanned(String uid) //lab9 connects UID reading and authorization
 }
 
 
-    void handleRoot() { //
+    void handleRoot() { //lab 7
 
         JsonDocument doc; //lab11
         doc["room_occupied"] = (recordbyte & (1 << 0));
