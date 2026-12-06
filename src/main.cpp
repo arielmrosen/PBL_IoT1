@@ -404,5 +404,6 @@ if (millis() - oledrefreshtime >= 500){ //lab 10
 
 }
  takeSamples();
- 
+ Serial.print("Status: ");
+ Serial.println(recordbyte);
 }
